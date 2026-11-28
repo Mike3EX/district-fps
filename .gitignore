@@ -1,0 +1,11 @@
+/build/
+/.gradle/
+/run/
+/run-client/
+/run-server/
+/out/
+/.idea/
+*.iml
+.env
+.env.*
+.DS_Store

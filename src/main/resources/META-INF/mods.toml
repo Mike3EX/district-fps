@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="districtfps"
+version="${modVersion}"
+displayName="District FPS"
+description="Forge prototype for team voice and multiplayer matches."
+
+[[dependencies.districtfps]]
+modId="forge"
+mandatory=true
+versionRange="[${forgeVersion},48)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.districtfps]]
+modId="minecraft"
+mandatory=true
+versionRange="[${minecraftVersion}]"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.districtfps]]
+modId="voicechat_api"
+mandatory=true
+versionRange="[${voicechatApiVersion},)"
+ordering="AFTER"
+side="BOTH"

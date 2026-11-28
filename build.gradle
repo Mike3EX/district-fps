@@ -1,0 +1,72 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '6.0.54'
+}
+
+group = 'io.github.mike3ex.districtfps'
+version = mod_version
+base.archivesName = 'districtfps'
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: 'official', version: minecraft_version
+
+    runs {
+        configureEach {
+            mods {
+                districtfps {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        client {
+            workingDirectory project.file('run-client')
+        }
+
+        server {
+            workingDirectory project.file('run-server')
+            args '--nogui'
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://maven.maxhenkel.de/repository/public'
+        content { includeGroup 'de.maxhenkel.voicechat' }
+    }
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
+    runtimeOnly fg.deobf("maven.modrinth:9eGKb6K1:${voicechat_version_id}")
+}
+
+tasks.named('processResources', ProcessResources) {
+    def versions = [
+        modVersion: mod_version,
+        minecraftVersion: minecraft_version,
+        forgeVersion: forge_version,
+        voicechatApiVersion: voicechat_api_version
+    ]
+    inputs.properties(versions)
+    filesMatching('META-INF/mods.toml') {
+        expand(versions)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('jar', Jar) {
+    finalizedBy 'reobfJar'
+}
