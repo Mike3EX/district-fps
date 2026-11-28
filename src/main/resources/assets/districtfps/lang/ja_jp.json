@@ -1,0 +1,14 @@
+{
+  "hud.districtfps.amber": "アンバー",
+  "hud.districtfps.cobalt": "コバルト",
+  "hud.districtfps.time_left": "残り時間",
+  "hud.districtfps.finished": "試合終了",
+  "hud.districtfps.winner": "%sの勝利",
+  "hud.districtfps.draw": "引き分け",
+  "hud.districtfps.neutral": "中央拠点：中立",
+  "hud.districtfps.capturing": "%sが占領中",
+  "hud.districtfps.contested": "中央拠点：争奪中",
+  "hud.districtfps.held": "%sが確保",
+  "hud.districtfps.vacant": "無人（%sが確保）",
+  "hud.districtfps.respawn_seconds": "自陣復帰まで %s 秒"
+}

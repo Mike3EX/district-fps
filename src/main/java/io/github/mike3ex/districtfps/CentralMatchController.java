@@ -206,7 +206,7 @@ final class CentralMatchController {
     private static void sendToRoster(MinecraftServer server, RunningMatch match, Component message, boolean actionBar) {
         for (UUID playerId : match.roster.keySet()) {
             ServerPlayer player = server.getPlayerList().getPlayer(playerId);
-            if (player != null && (!actionBar || !MatchRespawn.waiting(player))) {
+            if (player != null && (!actionBar || (!MatchRespawn.waiting(player) && !MatchHudSync.supports(player)))) {
                 player.displayClientMessage(message, actionBar);
             }
         }
