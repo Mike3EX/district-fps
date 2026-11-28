@@ -10,5 +10,14 @@
   "hud.districtfps.contested": "Zone contested",
   "hud.districtfps.held": "Zone secured: %s",
   "hud.districtfps.vacant": "Zone vacant: %s",
-  "hud.districtfps.respawn_seconds": "Respawn in %s s"
+  "hud.districtfps.respawn_seconds": "Respawn in %s s",
+  "key.districtfps.reload": "Reload",
+  "key.categories.districtfps": "District FPS",
+  "weapon.districtfps.name": "SEAM",
+  "weapon.districtfps.reloading": "Reloading",
+  "weapon.districtfps.empty": "Magazine empty",
+  "weapon.districtfps.no_reserve": "No reserve ammo",
+  "weapon.districtfps.defeat": "Defeat",
+  "death.attack.districtfps.seam.player": "%1$s was defeated by %2$s with SEAM",
+  "death.attack.districtfps.seam": "%1$s was defeated by SEAM"
 }

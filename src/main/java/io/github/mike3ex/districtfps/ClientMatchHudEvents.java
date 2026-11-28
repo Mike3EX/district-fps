@@ -12,10 +12,12 @@ public final class ClientMatchHudEvents {
     @SubscribeEvent
     public static void onLogin(ClientPlayerNetworkEvent.LoggingIn event) {
         ClientMatchHud.open(event.getConnection());
+        ClientSeam.open(event.getConnection());
     }
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientMatchHud.close(event.getConnection());
+        ClientSeam.close(event.getConnection());
     }
 }

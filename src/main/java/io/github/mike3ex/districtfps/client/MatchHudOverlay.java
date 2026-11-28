@@ -1,6 +1,7 @@
 package io.github.mike3ex.districtfps.client;
 
 import io.github.mike3ex.districtfps.ClientMatchHud;
+import io.github.mike3ex.districtfps.ClientSeam;
 import io.github.mike3ex.districtfps.DistrictFps;
 import io.github.mike3ex.districtfps.MatchHudState;
 import net.minecraft.client.Minecraft;
@@ -29,6 +30,8 @@ public final class MatchHudOverlay {
     public static void register(RegisterGuiOverlaysEvent event) {
         event.registerAboveAll("match_status", (gui, graphics, partialTick, width, height) ->
             render(graphics, width, height));
+        event.registerAboveAll("seam_status", (gui, graphics, partialTick, width, height) ->
+            ClientSeam.render(graphics, width, height));
     }
 
     static boolean visible(MatchHudState state) {
