@@ -3,7 +3,6 @@ package io.github.mike3ex.districtfps;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 final class CentralMatchConfig {
-    private static final int TICKS_PER_SECOND = 20;
     static final ForgeConfigSpec SPEC;
     private static final ForgeConfigSpec.IntValue CAPTURE_SECONDS;
     private static final ForgeConfigSpec.IntValue WINNING_SCORE;
@@ -22,7 +21,8 @@ final class CentralMatchConfig {
     private CentralMatchConfig() {}
 
     static MatchRules rules() {
-        return new MatchRules(CAPTURE_SECONDS.get() * TICKS_PER_SECOND, TICKS_PER_SECOND,
-            WINNING_SCORE.get(), DURATION_SECONDS.get() * TICKS_PER_SECOND);
+        int ticksPerSecond = MatchRules.TICKS_PER_SECOND;
+        return new MatchRules(CAPTURE_SECONDS.get() * ticksPerSecond, ticksPerSecond,
+            WINNING_SCORE.get(), DURATION_SECONDS.get() * ticksPerSecond);
     }
 }

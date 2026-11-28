@@ -1,6 +1,5 @@
 package io.github.mike3ex.districtfps;
 
-import java.util.Collection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -11,6 +10,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 final class PrototypeArena {
     static final ResourceKey<Level> DIMENSION = ResourceKey.create(
@@ -25,6 +25,7 @@ final class PrototypeArena {
 
     static boolean inZone(ServerPlayer player, ServerLevel arena) {
         return player.serverLevel() == arena && player.isAlive() && !player.isSpectator()
+            && !MatchRespawn.waiting(player)
             && player.getX() >= ZONE_MIN && player.getX() < ZONE_MAX
             && player.getZ() >= ZONE_MIN && player.getZ() < ZONE_MAX
             && player.getY() >= FLOOR_Y + 1 && player.getY() < FLOOR_Y + 5;
@@ -55,17 +56,23 @@ final class PrototypeArena {
         return Blocks.LIGHT_GRAY_CONCRETE;
     }
 
-    static void spawn(Collection<ServerPlayer> players, ServerLevel arena, CaptureMatch.Team team) {
+    static SpawnPoint spawnPoint(CaptureMatch.Team team, int index, int teamSize) {
         boolean amber = team == CaptureMatch.Team.AMBER;
-        int index = 0;
-        for (ServerPlayer player : players) {
-            int row = index / 9;
-            int rowSize = Math.min(9, players.size() - row * 9);
-            double x = 0.5 + (index % 9 - (rowSize - 1) / 2.0) * 1.75;
-            double z = (amber ? -14.5 : 14.5) + (amber ? -1 : 1) * row;
+        int row = index / 9;
+        int rowSize = Math.min(9, teamSize - row * 9);
+        double x = 0.5 + (index % 9 - (rowSize - 1) / 2.0) * 1.75;
+        double z = (amber ? -14.5 : 14.5) + (amber ? -1 : 1) * row;
+        return new SpawnPoint(x, z, amber ? 0 : 180);
+    }
+
+    record SpawnPoint(double x, double z, float facing) {
+        void place(ServerPlayer player, ServerLevel arena) {
+            player.teleportTo(arena, x, FLOOR_Y + 1, z, facing, 0);
+            player.setDeltaMovement(Vec3.ZERO);
+            player.fallDistance = 0;
+            player.clearFire();
+            player.setHealth(player.getMaxHealth());
             player.setGameMode(GameType.ADVENTURE);
-            player.teleportTo(arena, x, FLOOR_Y + 1, z, amber ? 0 : 180, 0);
-            index++;
         }
     }
 }
