@@ -3,7 +3,9 @@ package io.github.mike3ex.districtfps;
 import com.mojang.logging.LogUtils;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -24,6 +26,8 @@ final class CentralMatchController {
     private static final int MAX_TEAM_SIZE = 25;
     private static final int DISPLAY_INTERVAL_TICKS = 10;
     private final MatchHudSync hud = new MatchHudSync();
+    private final Map<UUID, SeamWeapon> weapons = new HashMap<>();
+    private final Set<UUID> weaponViewers = new HashSet<>();
     private RunningMatch current;
 
     void registerCommands(RegisterCommandsEvent event) {
@@ -59,7 +63,9 @@ final class CentralMatchController {
         PrototypeArena.prepare(arena);
         placeTeam(amber, roster, arena);
         placeTeam(cobalt, roster, arena);
+        weapons.clear();
         current = new RunningMatch(arena, Map.copyOf(roster), rules);
+        refreshWeapons(source.getServer());
         publishHud(source.getServer());
         var message = Component.literal("Central match started. Reach the yellow zone to score.");
         sendToRoster(source.getServer(), current, message, false);
@@ -103,6 +109,8 @@ final class CentralMatchController {
         sendToRoster(source.getServer(), current, message, false);
         source.sendSuccess(() -> message, false);
         current = null;
+        weapons.clear();
+        refreshWeapons(source.getServer());
         publishHud(source.getServer());
         return 1;
     }
@@ -116,7 +124,20 @@ final class CentralMatchController {
         if (participant != null) {
             event.setCanceled(true);
             MatchRespawn.defeat(player, participant.spawn());
+            weapons.remove(player.getUUID());
+            refreshWeapon(player, now(player));
             publishHudFor(player);
+        }
+    }
+
+    void preventNaturalRegeneration(TickEvent.PlayerTickEvent event) {
+        if (event.phase == TickEvent.Phase.START && event.player instanceof ServerPlayer player
+                && player.isHurt() && activeParticipant(player) != null) {
+            var food = player.getFoodData();
+            if (food.getFoodLevel() >= 18) {
+                // Vanilla shares this timer with starvation. Reset it only in the regeneration range.
+                food.tickTimer = 0;
+            }
         }
     }
 
@@ -130,7 +151,10 @@ final class CentralMatchController {
         long now = server.overworld().getGameTime();
         ServerLevel arena = server.getLevel(PrototypeArena.DIMENSION);
         for (ServerPlayer player : players.getPlayers()) {
-            MatchRespawn.tick(player, arena, now, updateDisplay);
+            if (MatchRespawn.tick(player, arena, now, updateDisplay)) {
+                publishHudFor(player);
+            }
+            refreshWeapon(player, now);
         }
         if (current == null || current.rulesEngine.isFinished()) {
             if (updateDisplay) {
@@ -156,6 +180,8 @@ final class CentralMatchController {
         }
         current.rulesEngine.tick(amber, cobalt);
         if (current.rulesEngine.isFinished()) {
+            weapons.clear();
+            refreshWeapons(server);
             var result = display(current.rulesEngine.snapshot(), current.rules);
             sendToRoster(event.getServer(), current, result, false);
             LOGGER.info("{}", result.getString());
@@ -169,17 +195,83 @@ final class CentralMatchController {
     void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             hud.forget(player.getUUID());
+            weaponViewers.remove(player.getUUID());
             publishHudFor(player);
+            refreshWeapon(player, now(player));
         }
     }
 
     void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        hud.forget(event.getEntity().getUUID());
+        UUID playerId = event.getEntity().getUUID();
+        hud.forget(playerId);
+        weaponViewers.remove(playerId);
     }
 
     void onServerStopped(ServerStoppedEvent event) {
         current = null;
         hud.clear();
+        weapons.clear();
+        weaponViewers.clear();
+    }
+
+    void onWeaponInput(ServerPlayer player, SeamPackets.Input input) {
+        var participant = activeParticipant(player);
+        var weapon = weapons.get(player.getUUID());
+        if (participant == null || weapon == null || !SeamPackets.supports(player)) {
+            return;
+        }
+
+        long now = now(player);
+        weapon.finishReload(now);
+        var feedback = SeamPackets.Feedback.NONE;
+        if (weapon.deployment().equals(input.deployment()) && weapon.acceptInput(input.sequence())) {
+            if (input.reload()) {
+                weapon.reload(now);
+            } else if (weapon.fire(now)) {
+                feedback = SeamCombat.fire(player, target -> activeParticipant(target) != null,
+                    target -> current.roster.get(target.getUUID()).team() != participant.team());
+            }
+        }
+        sendWeaponState(player, weapon, now, feedback);
+    }
+
+    private Participant activeParticipant(ServerPlayer player) {
+        if (current == null || current.rulesEngine.isFinished() || player.serverLevel() != current.arena
+                || !player.isAlive() || player.isSpectator() || MatchRespawn.waiting(player)) {
+            return null;
+        }
+        return current.roster.get(player.getUUID());
+    }
+
+    private void refreshWeapons(MinecraftServer server) {
+        long now = server.overworld().getGameTime();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            refreshWeapon(player, now);
+        }
+    }
+
+    private void refreshWeapon(ServerPlayer player, long now) {
+        if (activeParticipant(player) == null) {
+            if (weaponViewers.remove(player.getUUID())) {
+                SeamPackets.sendState(player, SeamPackets.State.INACTIVE);
+            }
+        } else if (SeamPackets.supports(player)) {
+            var weapon = weapons.computeIfAbsent(player.getUUID(), id -> new SeamWeapon());
+            boolean completed = weapon.finishReload(now);
+            if (weaponViewers.add(player.getUUID()) || completed) {
+                sendWeaponState(player, weapon, now, SeamPackets.Feedback.NONE);
+            }
+        }
+    }
+
+    private static long now(ServerPlayer player) {
+        return player.serverLevel().getServer().overworld().getGameTime();
+    }
+
+    private static void sendWeaponState(ServerPlayer player, SeamWeapon weapon, long now,
+            SeamPackets.Feedback feedback) {
+        SeamPackets.sendState(player, new SeamPackets.State(weapon.deployment(), weapon.lastInput(),
+            weapon.ammo(), weapon.reserve(), weapon.reloadTicksLeft(now), feedback));
     }
 
     private void publishHud(MinecraftServer server) {

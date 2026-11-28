@@ -10,5 +10,14 @@
   "hud.districtfps.contested": "中央拠点：争奪中",
   "hud.districtfps.held": "%sが確保",
   "hud.districtfps.vacant": "無人（%sが確保）",
-  "hud.districtfps.respawn_seconds": "自陣復帰まで %s 秒"
+  "hud.districtfps.respawn_seconds": "自陣復帰まで %s 秒",
+  "key.districtfps.reload": "リロード",
+  "key.categories.districtfps": "District FPS",
+  "weapon.districtfps.name": "シーム",
+  "weapon.districtfps.reloading": "リロード中",
+  "weapon.districtfps.empty": "装弾切れ",
+  "weapon.districtfps.no_reserve": "予備弾なし",
+  "weapon.districtfps.defeat": "撃破",
+  "death.attack.districtfps.seam.player": "%1$sは%2$sのシームで撃破された",
+  "death.attack.districtfps.seam": "%1$sはシームで撃破された"
 }
