@@ -26,6 +26,7 @@ public final class ClientSeam {
     private static final NavigableSet<Long> pendingShots = new TreeSet<>();
     private static Connection activeConnection;
     private static SeamPackets.State state = SeamPackets.State.INACTIVE;
+    private static SeamPackets.Input queuedShot;
     private static long clock;
     private static long nextShot;
     private static long sequence;
@@ -82,6 +83,7 @@ public final class ClientSeam {
 
     private static void resetDeployment() {
         pendingShots.clear();
+        queuedShot = null;
         nextShot = clock;
         sequence = 0;
         pendingReload = 0;
@@ -114,6 +116,10 @@ public final class ClientSeam {
         boolean attack = game.options.keyAttack.isDown();
         boolean reload = RELOAD.consumeClick();
         if (game.screen != null || !canUseWeapon(game)) {
+            if (queuedShot != null) {
+                pendingShots.remove(queuedShot.sequence());
+                queuedShot = null;
+            }
             requireRelease = attack;
             attackWasDown = attack;
             return;
@@ -121,13 +127,16 @@ public final class ClientSeam {
         if (!attack) {
             requireRelease = false;
         }
-        if (reload && !reloading() && state.ammo() < SeamWeapon.MAGAZINE_SIZE && state.reserve() > 0) {
+        flushShot();
+        if (reload && !reloading() && state.ammo() - pendingShots.size() < SeamWeapon.MAGAZINE_SIZE
+                && state.reserve() > 0) {
             requireRelease = attack;
             pendingReload = ++sequence;
             SeamPackets.sendInput(new SeamPackets.Input(state.deployment(), pendingReload, true));
         }
         if (attack) {
             tryFire(game, !attackWasDown);
+            flushShot();
         }
         attackWasDown = attack;
     }
@@ -152,7 +161,15 @@ public final class ClientSeam {
         flashUntil = clock + 2;
         game.player.playSound(SoundEvents.FIREWORK_ROCKET_BLAST, 0.55F, 0.68F);
         pendingShots.add(++sequence);
-        SeamPackets.sendInput(new SeamPackets.Input(state.deployment(), sequence, false));
+        queuedShot = new SeamPackets.Input(state.deployment(), sequence, false);
+    }
+
+    private static void flushShot() {
+        if (queuedShot != null) {
+            // The vanilla movement packet for this tick carries the player's updated view.
+            SeamPackets.sendInput(queuedShot);
+            queuedShot = null;
+        }
     }
 
     private static boolean canUseWeapon(Minecraft game) {

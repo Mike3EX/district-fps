@@ -34,9 +34,9 @@ final class MatchRespawn {
         showCountdown(player, new RespawnDelay(data.getCompound(PENDING).getLong("readyTick")), now);
     }
 
-    static void tick(ServerPlayer player, ServerLevel arena, long now, boolean updateDisplay) {
+    static boolean tick(ServerPlayer player, ServerLevel arena, long now, boolean updateDisplay) {
         if (!waiting(player)) {
-            return;
+            return false;
         }
         var pending = player.getPersistentData().getCompound(PENDING);
         var delay = new RespawnDelay(pending.getLong("readyTick"));
@@ -47,15 +47,17 @@ final class MatchRespawn {
             if (updateDisplay) {
                 showCountdown(player, delay, now);
             }
-            return;
+            return false;
         }
-        if (arena != null) {
-            var spawn = new PrototypeArena.SpawnPoint(pending.getDouble("spawnX"), pending.getDouble("spawnZ"),
-                pending.getFloat("facing"));
-            spawn.place(player, arena);
-            clear(player);
-            player.displayClientMessage(Component.literal("Returned to your base."), false);
+        if (arena == null) {
+            return false;
         }
+        var spawn = new PrototypeArena.SpawnPoint(pending.getDouble("spawnX"), pending.getDouble("spawnZ"),
+            pending.getFloat("facing"));
+        spawn.place(player, arena);
+        clear(player);
+        player.displayClientMessage(Component.literal("Returned to your base."), false);
+        return true;
     }
 
     static int secondsLeft(ServerPlayer player, long now) {

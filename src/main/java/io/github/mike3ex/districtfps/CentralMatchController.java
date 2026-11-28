@@ -140,7 +140,9 @@ final class CentralMatchController {
         long now = server.overworld().getGameTime();
         ServerLevel arena = server.getLevel(PrototypeArena.DIMENSION);
         for (ServerPlayer player : players.getPlayers()) {
-            MatchRespawn.tick(player, arena, now, updateDisplay);
+            if (MatchRespawn.tick(player, arena, now, updateDisplay)) {
+                publishHudFor(player);
+            }
             refreshWeapon(player, now);
         }
         if (current == null || current.rulesEngine.isFinished()) {
