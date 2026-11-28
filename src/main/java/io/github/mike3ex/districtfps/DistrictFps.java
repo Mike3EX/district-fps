@@ -19,11 +19,14 @@ public final class DistrictFps {
 
     public DistrictFps(FMLJavaModLoadingContext context) {
         var match = new CentralMatchController();
+        MatchHudSync.register();
         context.registerConfig(ModConfig.Type.SERVER, CentralMatchConfig.SPEC, "districtfps-match.toml");
         MinecraftForge.EVENT_BUS.addListener(match::registerCommands);
         MinecraftForge.EVENT_BUS.addListener(match::tick);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, match::onDefeat);
         MinecraftForge.EVENT_BUS.addListener(match::onServerStopped);
+        MinecraftForge.EVENT_BUS.addListener(match::onLogin);
+        MinecraftForge.EVENT_BUS.addListener(match::onLogout);
         MinecraftForge.EVENT_BUS.addListener(DistrictFps::registerCommands);
         MinecraftForge.EVENT_BUS.addListener(DistrictFps::onRespawn);
     }

@@ -58,6 +58,14 @@ final class MatchRespawn {
         }
     }
 
+    static int secondsLeft(ServerPlayer player, long now) {
+        if (!waiting(player)) {
+            return 0;
+        }
+        long deadline = player.getPersistentData().getCompound(PENDING).getLong("readyTick");
+        return new RespawnDelay(deadline).secondsLeft(now);
+    }
+
     static void clear(ServerPlayer player) {
         player.getPersistentData().remove(PENDING);
     }
