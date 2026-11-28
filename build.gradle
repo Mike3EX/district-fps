@@ -48,6 +48,9 @@ dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     implementation "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
     runtimeOnly fg.deobf("maven.modrinth:9eGKb6K1:${voicechat_version_id}")
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
 }
 
 tasks.named('processResources', ProcessResources) {
@@ -69,4 +72,8 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('jar', Jar) {
     finalizedBy 'reobfJar'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
 }
