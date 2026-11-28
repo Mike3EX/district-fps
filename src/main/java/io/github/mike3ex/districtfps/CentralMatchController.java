@@ -1,0 +1,163 @@
+package io.github.mike3ex.districtfps;
+
+import com.mojang.logging.LogUtils;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import org.slf4j.Logger;
+
+final class CentralMatchController {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final int MAX_TEAM_SIZE = 25;
+    private static final int DISPLAY_INTERVAL_TICKS = 10;
+    private RunningMatch current;
+
+    void registerCommands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("districtmatch")
+            .requires(source -> source.hasPermission(2))
+            .then(Commands.literal("start")
+                .then(Commands.argument("amber", EntityArgument.players())
+                    .then(Commands.argument("cobalt", EntityArgument.players())
+                        .executes(context -> start(context.getSource(), EntityArgument.getPlayers(context, "amber"),
+                            EntityArgument.getPlayers(context, "cobalt"))))))
+            .then(Commands.literal("status").executes(context -> status(context.getSource())))
+            .then(Commands.literal("stop").executes(context -> stop(context.getSource()))));
+    }
+
+    private int start(CommandSourceStack source, Collection<ServerPlayer> amber, Collection<ServerPlayer> cobalt) {
+        if (current != null && !current.rulesEngine.isFinished()) {
+            return failure(source, "A central match is already running.");
+        }
+        if (amber.size() > MAX_TEAM_SIZE || cobalt.size() > MAX_TEAM_SIZE) {
+            return failure(source, "Each team is limited to " + MAX_TEAM_SIZE + " players.");
+        }
+        var roster = new HashMap<UUID, CaptureMatch.Team>();
+        amber.forEach(player -> roster.put(player.getUUID(), CaptureMatch.Team.AMBER));
+        for (ServerPlayer player : cobalt) {
+            if (roster.putIfAbsent(player.getUUID(), CaptureMatch.Team.COBALT) != null) {
+                return failure(source, "A player cannot be assigned to both teams.");
+            }
+        }
+        ServerLevel arena = source.getServer().getLevel(PrototypeArena.DIMENSION);
+        if (arena == null) {
+            return failure(source, "The District FPS prototype arena dimension failed to load.");
+        }
+
+        MatchRules rules = CentralMatchConfig.rules();
+        PrototypeArena.prepare(arena);
+        PrototypeArena.spawn(amber, arena, CaptureMatch.Team.AMBER);
+        PrototypeArena.spawn(cobalt, arena, CaptureMatch.Team.COBALT);
+        current = new RunningMatch(arena, Map.copyOf(roster), rules);
+        var message = Component.literal("Central match started. Reach the yellow zone to score.");
+        sendToRoster(source.getServer(), current, message, false);
+        source.sendSuccess(() -> message, false);
+        LOGGER.info("Central match started: {} Amber and {} Cobalt", amber.size(), cobalt.size());
+        return roster.size();
+    }
+
+    private int status(CommandSourceStack source) {
+        if (current == null) {
+            return failure(source, "No central match has been started.");
+        }
+        source.sendSuccess(() -> display(current.rulesEngine.snapshot(), current.rules), false);
+        return 1;
+    }
+
+    private int stop(CommandSourceStack source) {
+        if (current == null || current.rulesEngine.isFinished()) {
+            return failure(source, "No central match is running.");
+        }
+        var message = Component.literal("Central match stopped.");
+        sendToRoster(source.getServer(), current, message, false);
+        source.sendSuccess(() -> message, false);
+        current = null;
+        return 1;
+    }
+
+    void tick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || current == null || current.rulesEngine.isFinished()) {
+            return;
+        }
+        var players = event.getServer().getPlayerList();
+        boolean amber = false;
+        boolean cobalt = false;
+        for (var entry : current.roster.entrySet()) {
+            ServerPlayer player = players.getPlayer(entry.getKey());
+            if (player == null || !PrototypeArena.inZone(player, current.arena)) {
+                continue;
+            }
+            if (entry.getValue() == CaptureMatch.Team.AMBER) {
+                amber = true;
+            } else {
+                cobalt = true;
+            }
+            if (amber && cobalt) {
+                break;
+            }
+        }
+        current.rulesEngine.tick(amber, cobalt);
+        if (current.rulesEngine.isFinished()) {
+            var result = display(current.rulesEngine.snapshot(), current.rules);
+            sendToRoster(event.getServer(), current, result, false);
+            LOGGER.info("{}", result.getString());
+        } else if (event.getServer().getTickCount() % DISPLAY_INTERVAL_TICKS == 0) {
+            sendToRoster(event.getServer(), current, display(current.rulesEngine.snapshot(), current.rules), true);
+        }
+    }
+
+    void onServerStopped(ServerStoppedEvent event) {
+        current = null;
+    }
+
+    private static void sendToRoster(MinecraftServer server, RunningMatch match, Component message, boolean actionBar) {
+        for (UUID playerId : match.roster.keySet()) {
+            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+            if (player != null) {
+                player.displayClientMessage(message, actionBar);
+            }
+        }
+    }
+
+    private static Component display(CaptureMatch.Snapshot state, MatchRules rules) {
+        String score = "Amber " + state.amberScore() + " - " + state.cobaltScore() + " Cobalt";
+        if (state.result() != null) {
+            return Component.literal("Central match finished: " + score + " | " + state.result());
+        }
+        String zone = state.contested() ? "Contested"
+            : state.capturing() != null ? "Capturing " + state.capturing() + " "
+                + (state.captureTicks() * 100 / rules.captureTicks()) + "%"
+            : state.owner() == null ? "Neutral"
+            : state.occupied() ? "Held by " + state.owner() : "Vacant (held by " + state.owner() + ")";
+        return Component.literal(score + " | " + zone + " | " + ((state.remainingTicks() + 19) / 20) + "s");
+    }
+
+    private static int failure(CommandSourceStack source, String message) {
+        source.sendFailure(Component.literal(message));
+        return 0;
+    }
+
+    private static final class RunningMatch {
+        final ServerLevel arena;
+        final Map<UUID, CaptureMatch.Team> roster;
+        final MatchRules rules;
+        final CaptureMatch rulesEngine;
+
+        RunningMatch(ServerLevel arena, Map<UUID, CaptureMatch.Team> roster, MatchRules rules) {
+            this.arena = arena;
+            this.roster = roster;
+            this.rules = rules;
+            this.rulesEngine = new CaptureMatch(rules);
+        }
+    }
+}

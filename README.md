@@ -1,6 +1,6 @@
 # District FPS
 
-近未来の市街地を舞台に、25対25で遊ぶエリア争奪FPS。最初の試作は、Forge専用サーバーへの接続とチーム通話の確認です。
+近未来の市街地を舞台に、25対25で遊ぶエリア争奪FPS。現在の試作では、中央の1拠点を取り合う試合をForge専用サーバーで開始できます。
 
 ## 開発環境
 
@@ -27,7 +27,32 @@ macOS・Linuxでは `./gradlew build` を使用します。MODのJARは `build/l
 
 1. Windowsでは `.\gradlew.bat runServer` を実行します。
 2. 初回に `run-server/eula.txt` が生成されます。Minecraft EULAを読み、同意する場合は `eula=true` にして再起動します。
-3. 別の端末から `.\gradlew.bat runClient` で開発クライアントを起動します。複数人で接続を確認する場合は、次節のCurseForgeプロファイルと各自のMinecraftアカウントを使います。
+3. 別の端末から `.\gradlew.bat runClient` で開発クライアントを起動します。複数人で接続を確認する場合は、後述のCurseForgeプロファイルと各自のMinecraftアカウントを使います。
+
+## 中央1拠点を2人で試す
+
+1. 専用サーバーに2人で接続します。サーバーとクライアントはこのプロジェクトの同じ版を使用します。
+2. サーバーのコンソールで、実際のプレイヤー名を順に指定します。ゲーム内なら管理権限レベル2以上で先頭に `/` を付けます。
+
+```text
+districtmatch start PlayerOne PlayerTwo
+districtmatch status
+```
+
+AmberとCobaltは専用テスト街区の反対側に移動し、アドベンチャーモードになります。中央の黄色い床が唯一の拠点です。画面下部に得点、占領状況、残り時間が表示され、終了時には試合結果がチャットに表示されます。終了後はその場で次の試合を開始できます。進行中の試合を中止するには `districtmatch stop` を使用します。
+
+片方のチームの生存者だけが5秒間エリア内にいると確保できます。確保側だけがエリア内にいる間は毎秒1点です。争奪中・無人・奪取中は加点が停止します。争奪中は占領ゲージを保持し、無人になるか占領を進めるチームが変わるとリセットします。先に180点で勝利し、10分で時間切れになった場合は高得点側の勝利、同点なら引き分けです。
+
+短い試合で確認する場合は、サーバーを停止してワールド内の `serverconfig/districtfps-match.toml` を編集します。開発用の既定パスは `run-server/world/serverconfig/districtfps-match.toml` です。
+
+```toml
+[match]
+captureSeconds = 2
+winningScore = 3
+durationSeconds = 45
+```
+
+2人で片方だけの占領、両方がいるときの得点停止、相手の奪取、試合終了を順に確認します。ルール単体テストは `.\gradlew.bat test`（macOS・Linuxでは `./gradlew test`）で実行できます。
 
 ## 3人でのチーム通話確認
 
@@ -43,7 +68,7 @@ districtvoice assign cobalt PlayerThree
 
 4. Amberの2人で通話でき、近くにいるCobaltには聞こえないことを確認します。別チームへの割り当て直後、リスポーン後、再接続後も相手を確認します。チーム割り当ては試作サーバーの起動中に保持されます。再起動後はコンソールから割り当て直します。
 
-合否とログの要点は [試作の受け入れ確認](https://github.com/Mike3EX/district-fps/issues/1) に残します。試合用マップ、拠点と得点、ゲーム用HUDは次の試作で追加します。
+合否とログの要点は [試作の受け入れ確認](https://github.com/Mike3EX/district-fps/issues/1) に残します。試合開始時の音声グループ連動は次の段階です。この試作で通話を使う場合は上の音声割り当てコマンドを併用します。
 
 ## 5人で引き継ぐ
 
