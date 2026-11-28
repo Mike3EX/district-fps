@@ -20,6 +20,7 @@ public final class DistrictFps {
     public DistrictFps(FMLJavaModLoadingContext context) {
         var match = new CentralMatchController();
         MatchHudSync.register();
+        SeamPackets.register(match::onWeaponInput);
         context.registerConfig(ModConfig.Type.SERVER, CentralMatchConfig.SPEC, "districtfps-match.toml");
         MinecraftForge.EVENT_BUS.addListener(match::registerCommands);
         MinecraftForge.EVENT_BUS.addListener(match::tick);

@@ -79,4 +79,25 @@ class MatchHudStateTest {
             ClientMatchHud.close(oldConnection);
         }
     }
+
+    @Test
+    void resultSequenceChangesOnlyForANewResultOnTheActiveConnection() {
+        var connection = new Connection(PacketFlow.CLIENTBOUND);
+        var finalState = new MatchHudState(MatchHudState.Phase.FINISHED, MatchHudState.Team.AMBER,
+            5, 3, 0, MatchHudState.Zone.HELD, MatchHudState.Team.AMBER, MatchHudState.Team.NONE,
+            0, 4, MatchHudState.Result.AMBER);
+        ClientMatchHud.open(connection);
+        try {
+            long before = ClientMatchHud.resultSequence();
+            ClientMatchHud.receive(connection, finalState);
+            ClientMatchHud.receive(connection, finalState);
+            assertEquals(before + 1, ClientMatchHud.resultSequence());
+
+            ClientMatchHud.receive(connection, MatchHudState.idle(0));
+            ClientMatchHud.receive(connection, finalState);
+            assertEquals(before + 2, ClientMatchHud.resultSequence());
+        } finally {
+            ClientMatchHud.close(connection);
+        }
+    }
 }
