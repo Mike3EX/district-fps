@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import org.slf4j.Logger;
 
@@ -22,6 +23,7 @@ final class CentralMatchController {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int MAX_TEAM_SIZE = 25;
     private static final int DISPLAY_INTERVAL_TICKS = 10;
+    private final MatchHudSync hud = new MatchHudSync();
     private RunningMatch current;
 
     void registerCommands(RegisterCommandsEvent event) {
@@ -58,6 +60,7 @@ final class CentralMatchController {
         placeTeam(amber, roster, arena);
         placeTeam(cobalt, roster, arena);
         current = new RunningMatch(arena, Map.copyOf(roster), rules);
+        publishHud(source.getServer());
         var message = Component.literal("Central match started. Reach the yellow zone to score.");
         sendToRoster(source.getServer(), current, message, false);
         source.sendSuccess(() -> message, false);
@@ -100,6 +103,7 @@ final class CentralMatchController {
         sendToRoster(source.getServer(), current, message, false);
         source.sendSuccess(() -> message, false);
         current = null;
+        publishHud(source.getServer());
         return 1;
     }
 
@@ -112,6 +116,7 @@ final class CentralMatchController {
         if (participant != null) {
             event.setCanceled(true);
             MatchRespawn.defeat(player, participant.spawn());
+            publishHudFor(player);
         }
     }
 
@@ -128,6 +133,9 @@ final class CentralMatchController {
             MatchRespawn.tick(player, arena, now, updateDisplay);
         }
         if (current == null || current.rulesEngine.isFinished()) {
+            if (updateDisplay) {
+                publishHud(server);
+            }
             return;
         }
         boolean amber = false;
@@ -151,13 +159,48 @@ final class CentralMatchController {
             var result = display(current.rulesEngine.snapshot(), current.rules);
             sendToRoster(event.getServer(), current, result, false);
             LOGGER.info("{}", result.getString());
+            publishHud(server);
         } else if (updateDisplay) {
             sendToRoster(event.getServer(), current, display(current.rulesEngine.snapshot(), current.rules), true);
+            publishHud(server);
         }
+    }
+
+    void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            hud.forget(player.getUUID());
+            publishHudFor(player);
+        }
+    }
+
+    void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        hud.forget(event.getEntity().getUUID());
     }
 
     void onServerStopped(ServerStoppedEvent event) {
         current = null;
+        hud.clear();
+    }
+
+    private void publishHud(MinecraftServer server) {
+        long now = server.overworld().getGameTime();
+        var snapshot = current == null ? null : current.rulesEngine.snapshot();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            publishHud(player, snapshot, now);
+        }
+    }
+
+    private void publishHudFor(ServerPlayer player) {
+        publishHud(player, current == null ? null : current.rulesEngine.snapshot(),
+            player.serverLevel().getServer().overworld().getGameTime());
+    }
+
+    private void publishHud(ServerPlayer player, CaptureMatch.Snapshot snapshot, long now) {
+        var participant = current == null ? null : current.roster.get(player.getUUID());
+        int waitSeconds = MatchRespawn.secondsLeft(player, now);
+        var state = participant == null ? MatchHudState.idle(waitSeconds)
+            : MatchHudState.fromMatch(snapshot, current.rules, participant.team(), waitSeconds);
+        hud.send(player, state);
     }
 
     private static void sendToRoster(MinecraftServer server, RunningMatch match, Component message, boolean actionBar) {

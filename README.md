@@ -56,6 +56,8 @@ durationSeconds = 45
 
 2人で片方だけの占領、両方がいるときの得点停止、相手の奪取、試合終了を順に確認します。ルール単体テストは `.\gradlew.bat test`（macOS・Linuxでは `./gradlew test`）で実行できます。
 
+画面実装が参照する項目は [HUD用の試合状態](docs/match-hud.md) を確認してください。
+
 ## 3人でのチーム通話確認
 
 1. サーバーと参加者のCurseForgeプロファイルに、同じForge版のSimple Voice Chatとビルド済みのDistrict FPSを入れます。開発用の `runServer` と `runClient` にはGradleが音声MODを追加します。
