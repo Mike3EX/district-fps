@@ -71,6 +71,8 @@ final class MatchRespawn {
     }
 
     private static void showCountdown(ServerPlayer player, RespawnDelay delay, long now) {
-        player.displayClientMessage(Component.literal("Respawn in " + delay.secondsLeft(now) + "s"), true);
+        if (!MatchHudSync.supports(player)) {
+            player.displayClientMessage(Component.literal("Respawn in " + delay.secondsLeft(now) + "s"), true);
+        }
     }
 }

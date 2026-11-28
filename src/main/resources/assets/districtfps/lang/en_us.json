@@ -1,0 +1,14 @@
+{
+  "hud.districtfps.amber": "AMBER",
+  "hud.districtfps.cobalt": "COBALT",
+  "hud.districtfps.time_left": "TIME LEFT",
+  "hud.districtfps.finished": "MATCH COMPLETE",
+  "hud.districtfps.winner": "%s wins",
+  "hud.districtfps.draw": "Draw",
+  "hud.districtfps.neutral": "Zone neutral",
+  "hud.districtfps.capturing": "Capturing: %s",
+  "hud.districtfps.contested": "Zone contested",
+  "hud.districtfps.held": "Zone secured: %s",
+  "hud.districtfps.vacant": "Zone vacant: %s",
+  "hud.districtfps.respawn_seconds": "Respawn in %s s"
+}

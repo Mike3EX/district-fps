@@ -30,8 +30,12 @@ final class MatchHudSync {
             .add();
     }
 
+    static boolean supports(ServerPlayer player) {
+        return CHANNEL.isRemotePresent(player.connection.connection);
+    }
+
     void send(ServerPlayer player, MatchHudState state) {
-        if (!CHANNEL.isRemotePresent(player.connection.connection) || state.equals(lastSent.get(player.getUUID()))) {
+        if (!supports(player) || state.equals(lastSent.get(player.getUUID()))) {
             return;
         }
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), state);
