@@ -7,12 +7,13 @@ import struct
 import zlib
 
 import bpy
+from mathutils import Vector
 
 
 ASSETS = Path(__file__).resolve().parents[2] / "src/main/resources/assets/districtfps"
 MODEL_NAME = "seam_blaster"
-SWATCH_SIZE = 64
-SWATCH_PADDING = 8
+SWATCH_SIZE = 128
+SWATCH_PADDING = 16
 
 
 def srgb_byte(linear):
@@ -26,18 +27,42 @@ def png_chunk(kind, data):
             + struct.pack(">I", zlib.crc32(kind + data)))
 
 
+def swatch_rows(material, noise):
+    color = tuple(srgb_byte(channel) for channel in material.diffuse_color[:3])
+    metal = material.metallic > 0.5
+    cell = 16
+    grid_size = SWATCH_SIZE // cell + 1
+    mottling = [[noise.randrange(-8, 9) for _ in range(grid_size)] for _ in range(grid_size)]
+    flecks = {}
+    if metal:
+        for _ in range(24):
+            x = noise.randrange(SWATCH_PADDING, SWATCH_SIZE - SWATCH_PADDING - 16)
+            y = noise.randrange(SWATCH_PADDING, SWATCH_SIZE - SWATCH_PADDING)
+            length = noise.randrange(4, 17)
+            for distance in range(length):
+                flecks[x + distance, y] = round(9 * (1 - distance / length))
+
+    for y in range(SWATCH_SIZE):
+        row = bytearray()
+        tile_y, remainder_y = divmod(y, cell)
+        row_y = remainder_y / cell
+        for x in range(SWATCH_SIZE):
+            tile_x, remainder_x = divmod(x, cell)
+            column_x = remainder_x / cell
+            top = mottling[tile_y][tile_x] * (1 - column_x) + mottling[tile_y][tile_x + 1] * column_x
+            bottom = mottling[tile_y + 1][tile_x] * (1 - column_x) + mottling[tile_y + 1][tile_x + 1] * column_x
+            coating = round(top * (1 - row_y) + bottom * row_y)
+            grain = noise.randrange(-3, 4) if metal else noise.randrange(-5, 6)
+            change = coating + grain + flecks.get((x, y), 0)
+            row.extend(min(max(value + change, 0), 255) for value in color)
+        yield bytes(row)
+
+
 def write_palette(path, materials, swatch_count):
-    colors = [tuple(srgb_byte(channel) for channel in material.diffuse_color[:3])
-              for material in materials]
     noise = Random(0)
-    pixels = bytearray()
-    for _ in range(SWATCH_SIZE):
-        pixels.append(0)  # PNG row filter.
-        for color in colors:
-            for _ in range(SWATCH_SIZE):
-                grain = noise.randrange(-4, 5)
-                pixels.extend(min(max(value + grain, 0), 255) for value in color)
-        pixels.extend(bytes(3 * SWATCH_SIZE * (swatch_count - len(colors))))
+    swatches = [list(swatch_rows(material, noise)) for material in materials]
+    padding = bytes(3 * SWATCH_SIZE * (swatch_count - len(swatches)))
+    pixels = b"".join(b"\0" + b"".join(rows) + padding for rows in zip(*swatches))
     header = struct.pack(">IIBBBBB", swatch_count * SWATCH_SIZE, SWATCH_SIZE, 8, 2, 0, 0, 0)
     path.write_bytes(
         b"\x89PNG\r\n\x1a\n"
@@ -80,7 +105,8 @@ def export():
         mesh = evaluated.to_mesh()
         mesh.calc_loop_triangles()
         lines.append(f"g {obj.name.replace(' ', '_')}")
-        positions = [obj.matrix_world @ vertex.co for vertex in mesh.vertices]
+        positions = [Vector(tuple(round(value, 6) for value in obj.matrix_world @ vertex.co))
+                     for vertex in mesh.vertices]
         for x, y, z in positions:
             # Blender's +Y front and +Z up become Minecraft's -Z front and +Y up.
             lines.append(f"v {x + 0.5:.6f} {z + 0.5:.6f} {0.5 - y:.6f}")
@@ -88,16 +114,19 @@ def export():
         last_swatch = None
         mirrored = obj.matrix_world.to_3x3().determinant() < 0
         for triangle in mesh.loop_triangles:
-            material = mesh.materials[triangle.material_index]
-            swatch = material_indices[material.name]
-            if swatch != last_swatch:
-                lines.append(f"usemtl swatch_{swatch}")
-                last_swatch = swatch
             indices = list(triangle.vertices)
             if mirrored:
                 indices.reverse()
             a, b, c = (positions[index] for index in indices)
             normal = (b - a).cross(c - a)
+            # Very small bevel slivers can collapse at OBJ precision.
+            if normal.length_squared < 4e-19:
+                continue
+            material = mesh.materials[triangle.material_index]
+            swatch = material_indices[material.name]
+            if swatch != last_swatch:
+                lines.append(f"usemtl swatch_{swatch}")
+                last_swatch = swatch
             normal_axis = max(range(3), key=lambda axis: abs(normal[axis]))
             axes = tuple(axis for axis in range(3) if axis != normal_axis)
             corners = []
