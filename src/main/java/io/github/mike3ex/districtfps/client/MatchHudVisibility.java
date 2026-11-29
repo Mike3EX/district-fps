@@ -1,6 +1,7 @@
 package io.github.mike3ex.districtfps.client;
 
 import io.github.mike3ex.districtfps.ClientMatchHud;
+import io.github.mike3ex.districtfps.ClientSeam;
 import io.github.mike3ex.districtfps.DistrictFps;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
@@ -39,10 +40,15 @@ public final class MatchHudVisibility {
         if (!VanillaGuiOverlay.CROSSHAIR.id().equals(event.getOverlay().id())) {
             return;
         }
-        if (mode() == MatchHudPresentation.Mode.RESULT
-                || (mode() == MatchHudPresentation.Mode.PLAYING && ClientMatchHud.current().respawnSeconds() > 0)) {
+        if (hidesVanillaCrosshair(mode(), ClientMatchHud.current().respawnSeconds(),
+                ClientSeam.shouldRenderHud(Minecraft.getInstance()))) {
             event.setCanceled(true);
         }
+    }
+
+    static boolean hidesVanillaCrosshair(MatchHudPresentation.Mode mode, int respawnSeconds, boolean seamHudVisible) {
+        return mode == MatchHudPresentation.Mode.RESULT
+            || (mode == MatchHudPresentation.Mode.PLAYING && (respawnSeconds > 0 || seamHudVisible));
     }
 
     private static boolean playerListVisible(Minecraft minecraft) {
