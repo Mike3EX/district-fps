@@ -130,6 +130,17 @@ final class CentralMatchController {
         }
     }
 
+    void preventNaturalRegeneration(TickEvent.PlayerTickEvent event) {
+        if (event.phase == TickEvent.Phase.START && event.player instanceof ServerPlayer player
+                && player.isHurt() && activeParticipant(player) != null) {
+            var food = player.getFoodData();
+            if (food.getFoodLevel() >= 18) {
+                // Vanilla shares this timer with starvation. Reset it only in the regeneration range.
+                food.tickTimer = 0;
+            }
+        }
+    }
+
     void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
             return;

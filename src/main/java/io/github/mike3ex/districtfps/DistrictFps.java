@@ -24,6 +24,7 @@ public final class DistrictFps {
         context.registerConfig(ModConfig.Type.SERVER, CentralMatchConfig.SPEC, "districtfps-match.toml");
         MinecraftForge.EVENT_BUS.addListener(match::registerCommands);
         MinecraftForge.EVENT_BUS.addListener(match::tick);
+        MinecraftForge.EVENT_BUS.addListener(match::preventNaturalRegeneration);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, match::onDefeat);
         MinecraftForge.EVENT_BUS.addListener(match::onServerStopped);
         MinecraftForge.EVENT_BUS.addListener(match::onLogin);
