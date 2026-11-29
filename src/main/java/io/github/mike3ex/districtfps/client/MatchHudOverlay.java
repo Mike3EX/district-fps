@@ -19,6 +19,8 @@ public final class MatchHudOverlay {
     private static final int DESIGN_WIDTH = 1280;
     private static final int DESIGN_HEIGHT = 720;
     private static final int CENTER = DESIGN_WIDTH / 2;
+    // Vanilla chat draws its background at Z 50 and its text at Z 100.
+    private static final int RESPAWN_CARD_Z = 110;
     private static final int PANEL = 0xFF0E1822;
     private static final int BORDER = 0xFF41505E;
     private static final int TRACK = 0xFF283745;
@@ -71,7 +73,10 @@ public final class MatchHudOverlay {
             renderScore(graphics, font, state);
             renderCapture(graphics, font, state);
             if (state.respawnSeconds() > 0) {
+                pose.pushPose();
+                pose.translate(0, 0, RESPAWN_CARD_Z);
                 renderRespawn(graphics, font, state.respawnSeconds());
+                pose.popPose();
             }
         }
         pose.popPose();
