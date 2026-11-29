@@ -172,6 +172,10 @@ public final class ClientSeam {
         }
     }
 
+    public static boolean shouldRenderHud(Minecraft game) {
+        return canUseWeapon(game) && !game.options.hideGui;
+    }
+
     private static boolean canUseWeapon(Minecraft game) {
         return state.deployment() != null && game.player != null && game.player.isAlive()
             && !game.player.isSpectator() && game.player.level().dimension() == PrototypeArena.DIMENSION
@@ -192,7 +196,7 @@ public final class ClientSeam {
 
     public static void render(GuiGraphics g, int width, int height) {
         Minecraft game = Minecraft.getInstance();
-        if (!canUseWeapon(game) || game.options.hideGui) {
+        if (!shouldRenderHud(game)) {
             return;
         }
 
@@ -215,16 +219,19 @@ public final class ClientSeam {
             g.drawCenteredString(game.font, label("defeat"), x, y + 14, line);
         }
 
-        int left = width - 126;
-        int top = height - 48;
-        g.fill(left, top, width - 8, top + 40, 0xEB121D2B);
+        boolean subtitles = game.options.showSubtitles().get();
+        // Keep the lower-right corner clear for captions when subtitles are enabled.
+        int left = subtitles ? 8 : width - 126;
+        int top = subtitles ? 84 : height - 48;
+        int right = left + 118;
+        g.fill(left, top, right, top + 40, 0xEB121D2B);
         g.drawString(game.font, label("name"), left + 7, top + 5, white);
         String ammo = state.ammo() + " / " + state.reserve();
-        g.drawString(game.font, ammo, width - 15 - game.font.width(ammo), top + 5, white);
+        g.drawString(game.font, ammo, right - 7 - game.font.width(ammo), top + 5, white);
         if (state.reloadTicks() > 0) {
             g.drawString(game.font, label("reloading"), left + 7, top + 18, white);
             int elapsed = SeamWeapon.RELOAD_TICKS - (int) Math.max(0, reloadDeadline - clock);
-            g.fill(left + 7, top + 31, width - 15, top + 34, 0xFF334357);
+            g.fill(left + 7, top + 31, right - 7, top + 34, 0xFF334357);
             int fill = 104 * Math.min(elapsed, SeamWeapon.RELOAD_TICKS) / SeamWeapon.RELOAD_TICKS;
             if (fill > 0) {
                 g.fill(left + 7, top + 31, left + 7 + fill, top + 34, 0xFF85C7FC);
