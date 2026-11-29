@@ -1,0 +1,10 @@
+{
+  "loader": "forge:obj",
+  "model": "districtfps:models/item/seam_blaster.obj",
+  "automatic_culling": false,
+  "emissive_ambient": false,
+  "textures": {
+    "palette": "districtfps:item/seam_blaster",
+    "particle": "#palette"
+  }
+}
