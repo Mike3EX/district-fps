@@ -172,6 +172,10 @@ public final class ClientSeam {
         }
     }
 
+    public static boolean shouldRenderHud(Minecraft game) {
+        return canUseWeapon(game) && !game.options.hideGui;
+    }
+
     private static boolean canUseWeapon(Minecraft game) {
         return state.deployment() != null && game.player != null && game.player.isAlive()
             && !game.player.isSpectator() && game.player.level().dimension() == PrototypeArena.DIMENSION
@@ -192,7 +196,7 @@ public final class ClientSeam {
 
     public static void render(GuiGraphics g, int width, int height) {
         Minecraft game = Minecraft.getInstance();
-        if (!canUseWeapon(game) || game.options.hideGui) {
+        if (!shouldRenderHud(game)) {
             return;
         }
 
