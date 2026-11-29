@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from random import Random
 import struct
 import zlib
 
@@ -10,7 +11,8 @@ import bpy
 
 ASSETS = Path(__file__).resolve().parents[2] / "src/main/resources/assets/districtfps"
 MODEL_NAME = "seam_blaster"
-SWATCH_SIZE = 16
+SWATCH_SIZE = 64
+SWATCH_PADDING = 8
 
 
 def srgb_byte(linear):
@@ -25,20 +27,31 @@ def png_chunk(kind, data):
 
 
 def write_palette(path, materials, swatch_count):
-    # A 16-pixel swatch keeps adjacent colors separate through four mip levels.
+    colors = [tuple(srgb_byte(channel) for channel in material.diffuse_color[:3])
+              for material in materials]
+    noise = Random(0)
     pixels = bytearray()
-    for material in materials:
-        rgb = bytes(srgb_byte(channel) for channel in material.diffuse_color[:3])
-        pixels.extend(rgb * SWATCH_SIZE)
-    pixels.extend(bytes(3 * SWATCH_SIZE * (swatch_count - len(materials))))
-    scanline = b"\0" + pixels
+    for _ in range(SWATCH_SIZE):
+        pixels.append(0)  # PNG row filter.
+        for color in colors:
+            for _ in range(SWATCH_SIZE):
+                grain = noise.randrange(-4, 5)
+                pixels.extend(min(max(value + grain, 0), 255) for value in color)
+        pixels.extend(bytes(3 * SWATCH_SIZE * (swatch_count - len(colors))))
     header = struct.pack(">IIBBBBB", swatch_count * SWATCH_SIZE, SWATCH_SIZE, 8, 2, 0, 0, 0)
     path.write_bytes(
         b"\x89PNG\r\n\x1a\n"
         + png_chunk(b"IHDR", header)
-        + png_chunk(b"IDAT", zlib.compress(scanline * SWATCH_SIZE))
+        + png_chunk(b"IDAT", zlib.compress(pixels))
         + png_chunk(b"IEND", b"")
     )
+
+
+def texture_point(position, axes, swatch):
+    usable = SWATCH_SIZE - 2 * SWATCH_PADDING - 1
+    u, v = (SWATCH_PADDING + round(min(max(position[axis] + 0.5, 0.0), 1.0) * usable)
+            for axis in axes)
+    return (swatch - 1) * SWATCH_SIZE + u, v
 
 
 def export():
@@ -58,9 +71,8 @@ def export():
     model_folder.mkdir(parents=True, exist_ok=True)
     texture_folder.mkdir(parents=True, exist_ok=True)
 
-    lines = [f"mtllib {MODEL_NAME}.mtl"]
-    for index in range(swatch_count):
-        lines.append(f"vt {(index + 0.5) / swatch_count:.8f} 0.50000000")
+    lines = []
+    texture_points = {}
     vertex_start = 1
     depsgraph = bpy.context.evaluated_depsgraph_get()
     for obj in objects:
@@ -68,8 +80,8 @@ def export():
         mesh = evaluated.to_mesh()
         mesh.calc_loop_triangles()
         lines.append(f"g {obj.name.replace(' ', '_')}")
-        for vertex in mesh.vertices:
-            x, y, z = obj.matrix_world @ vertex.co
+        positions = [obj.matrix_world @ vertex.co for vertex in mesh.vertices]
+        for x, y, z in positions:
             # Blender's +Y front and +Z up become Minecraft's -Z front and +Y up.
             lines.append(f"v {x + 0.5:.6f} {z + 0.5:.6f} {0.5 - y:.6f}")
 
@@ -81,13 +93,28 @@ def export():
             if swatch != last_swatch:
                 lines.append(f"usemtl swatch_{swatch}")
                 last_swatch = swatch
-            indices = reversed(triangle.vertices) if mirrored else triangle.vertices
-            points = " ".join(f"{vertex_start + index}/{swatch}" for index in indices)
-            lines.append(f"f {points}")
+            indices = list(triangle.vertices)
+            if mirrored:
+                indices.reverse()
+            a, b, c = (positions[index] for index in indices)
+            normal = (b - a).cross(c - a)
+            normal_axis = max(range(3), key=lambda axis: abs(normal[axis]))
+            axes = tuple(axis for axis in range(3) if axis != normal_axis)
+            corners = []
+            for index in indices:
+                point = texture_point(positions[index], axes, swatch)
+                uv_index = texture_points.setdefault(point, len(texture_points) + 1)
+                corners.append(f"{vertex_start + index}/{uv_index}")
+            lines.append("f " + " ".join(corners))
         vertex_start += len(mesh.vertices)
         evaluated.to_mesh_clear()
 
-    (model_folder / f"{MODEL_NAME}.obj").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    texture_lines = [
+        f"vt {(u + 0.5) / (swatch_count * SWATCH_SIZE):.8f} {(v + 0.5) / SWATCH_SIZE:.8f}"
+        for u, v in texture_points
+    ]
+    obj = [f"mtllib {MODEL_NAME}.mtl", *texture_lines, *lines]
+    (model_folder / f"{MODEL_NAME}.obj").write_text("\n".join(obj) + "\n", encoding="utf-8", newline="\n")
     (model_folder / f"{MODEL_NAME}.mtl").write_text(
         "".join(f"newmtl swatch_{index}\nKd 1 1 1\nmap_Kd #palette\n\n"
                 for index in range(1, len(materials) + 1)).rstrip() + "\n",

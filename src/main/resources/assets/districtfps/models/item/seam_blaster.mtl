@@ -13,3 +13,11 @@ map_Kd #palette
 newmtl swatch_4
 Kd 1 1 1
 map_Kd #palette
+
+newmtl swatch_5
+Kd 1 1 1
+map_Kd #palette
+
+newmtl swatch_6
+Kd 1 1 1
+map_Kd #palette
